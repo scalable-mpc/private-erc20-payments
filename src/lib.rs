@@ -408,7 +408,7 @@ mod tests {
         assert!(Ledger::parse("0 1\n").is_err());
 
         // The tracked example: the epochs its header comment describes.
-        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../testdata/erc20/example.ledger");
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/erc20/example.ledger");
         let example = Ledger::parse(&std::fs::read_to_string(path).unwrap()).unwrap();
         assert_eq!(example.epochs(), vec![vec![0, 1], vec![2, 3], vec![4], vec![5, 6]]);
     }
