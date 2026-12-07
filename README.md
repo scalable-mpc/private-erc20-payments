@@ -85,6 +85,33 @@ On macOS, the AirPlay Receiver also listens on port 5000, and the syncer then
 cannot bind. Turn off the AirPlay Receiver, or change `client_addr` in each
 `nodes-<i>.json` to a free port.
 
+## MPC operations
+
+The application gives the velox Planner one operation for each op-depth. One
+epoch of transfers uses three op-depths, however many transfers it holds:
+
+| op-depth (each epoch) | Planner operation | what it computes |
+|---|---|---|
+| 1 | `Compare` | for each transfer, `x = [balance_from < amount]` (not enough funds) and `y = [amount < 0]`, all in one op-depth |
+| 2 | `Mul` | `ok = (1 − x) · (1 − y)`: 1 if the transfer is allowed |
+| 3 | `Mul` | `δ = ok · amount`: the amount that moves (0 for a rejected transfer) |
+| — | local | `balance_from −= δ`, `balance_to += δ` (additions need no communication) |
+
+An epoch takes 10 rounds at m61base and 9 at m31base. This count includes the
+two `Mul` rounds. Balances and amounts must stay inside the domain of the
+comparison, `|v| < 2^{p_bits−2}`. The final balances are the output wires.
+
+The engine runs these steps around the operations of every run:
+
+- **Preprocessing:** random double sharings for the multiplications (made with
+  ACSS and agreed with ACS), random wires and random bits, and the edaBits that
+  the comparison and truncation operations use.
+- **Inputs:** each party deals the balances of its accounts and the amounts
+  of the transfers that its accounts send, as secret sharings (ACSS).
+- **Verification:** at the end, the engine checks all multiplications and all
+  reveals, before it opens any output.
+- **Output:** the output wires are opened to every party.
+
 ## Benchmark
 
 `scripts/bench_erc20.py run` makes ledgers and inputs for each point, runs the
