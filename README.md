@@ -91,3 +91,41 @@ cannot bind. Turn off the AirPlay Receiver, or change `client_addr` in each
 10-party configuration, checks every party's final balances against the
 transfers done in the clear, and writes one CSV row for each run
 (`logs/bench_erc20.csv`). `scripts/bench_erc20.py report` prints the medians.
+
+### Local results
+
+We measured on 2026-12-07 on one Apple M5 laptop (10 cores, 16 GB, macOS).
+All 10 parties and the syncer ran on this machine with `--comp 10`. The engine
+was velox `83ab98b` (the pinned commit), built with rustc 1.97.1 in release
+mode. The command was `scripts/bench_erc20.py run --reps 3`, one point at a
+time.
+
+Each time is the median of 3 runs, in milliseconds, at the (n − t)-th party.
+The times come from the phase latencies of the syncer. `T × E` is `T`
+transfers in each epoch and `E` epochs. "Footprint" is the largest sum of the
+physical footprints of all 11 processes during the 3 runs. "Runs ok" is the
+number of runs in which all 10 parties printed their balances and all
+balances were correct.
+
+| field | T × E | rounds | edaBits | tuples verified | preprocessing | online | verification | output | total | footprint | runs ok |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| m61base | 1 × 1 | 10 | 2 | 346 | 153 | 20 | 16 | 34 | 223 | 0.3 GB | 3/3 |
+| m61base | 64 × 1 | 10 | 128 | 18,992 | 229 | 34 | 38 | 36 | 337 | 0.4 GB | 3/3 |
+| m61base | 1024 × 1 | 10 | 2,048 | 303,152 | 910 | 154 | 156 | 48 | 1,267 | 1.2 GB | 2/3 |
+| m61base | 1024 × 4 | 40 | 8,192 | 1,212,464 | 3,423 | 613 | 698 | 54 | 4,798 | 6.0 GB | 3/3 |
+| m61base | 4096 × 1 | 10 | 8,192 | 1,212,464 | 3,362 | 526 | 737 | 120 | 4,748 | 6.3 GB | 3/3 |
+| m31base | 1 × 1 | 9 | 2 | 198 | 193 | 18 | 16 | 39 | 268 | 0.3 GB | 3/3 |
+| m31base | 64 × 1 | 9 | 128 | 9,520 | 207 | 25 | 35 | 39 | 321 | 0.3 GB | 3/3 |
+| m31base | 1024 × 1 | 9 | 2,048 | 151,600 | 459 | 89 | 107 | 57 | 740 | 1.3 GB | 2/3 |
+| m31base | 1024 × 4 | 36 | 8,192 | 606,256 | 1,167 | 362 | 331 | 49 | 1,907 | 1.9 GB | 3/3 |
+| m31base | 4096 × 1 | 9 | 8,192 | 606,256 | 1,208 | 248 | 308 | 85 | 1,838 | 2.5 GB | 3/3 |
+
+- Every balance that a party printed was correct, in all 30 runs.
+- In 2 runs (1024 × 1), 1 or 2 parties did not print their balances before
+  the benchmark stopped the run. One of these runs logged "Coins unavailable"
+  in the binary agreement. This is a known limit of the engine (a fixed number
+  of consensus coins).
+- An epoch needs the same number of rounds at any width: 10 at m61base and
+  9 at m31base. The 1024 × 4 point and the 4096 × 1 point do the same work,
+  in 4 times and 1 time the rounds. On one machine there is no network
+  latency, so their times are almost the same.
